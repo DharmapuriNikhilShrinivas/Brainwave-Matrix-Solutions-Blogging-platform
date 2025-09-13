@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mini Blogging Platform</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background: #f7f7f7;
+      color: #333;
+    }
+    header {
+      background: #222;
+      color: #fff;
+      padding: 10px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 { margin: 0; }
+    nav button {
+      margin-left: 10px;
+      padding: 6px 12px;
+      border: none;
+      border-radius: 4px;
+      background: #555;
+      color: #fff;
+      cursor: pointer;
+    }
+    nav button:hover { background: #777; }
+    main { max-width: 800px; margin: 20px auto; padding: 10px; }
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card h2 { margin-top: 0; }
+    .btn {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 6px 12px;
+      background: #0066cc;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .btn:hover { background: #004c99; }
+    form { display: grid; gap: 10px; margin: 12px 0; }
+    input, textarea {
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      width: 100%;
+    }
+    .comment { margin-top: 8px; padding-left: 12px; border-left: 2px solid #ddd; }
+    @media (max-width:600px) {
+      body { font-size: 14px; }
+      header { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>My Blog</h1>
+    <nav id="authNav">
+      <button onclick="showLogin()">Login</button>
+      <button onclick="showSignup()">Signup</button>
+    </nav>
+  </header>
+  <main>
+    <section id="authSection"></section>
+    <section id="blogSection"></section>
+    <section id="createPostSection" style="display:none">
+      <h2>Create Post</h2>
+      <form onsubmit="createPost(event)">
+        <input type="text" id="postTitle" placeholder="Title" required>
+        <textarea id="postContent" rows="5" placeholder="Write your post..." required></textarea>
+        <button class="btn" type="submit">Publish</button>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    const users = JSON.parse(localStorage.getItem('users')) || [];
+    let currentUser = JSON.parse(localStorage.getItem('currentUser')) || null;
+    const posts = JSON.parse(localStorage.getItem('posts')) || [];
+
+    function saveData() {
+      localStorage.setItem('users', JSON.stringify(users));
+      localStorage.setItem('currentUser', JSON.stringify(currentUser));
+      localStorage.setItem('posts', JSON.stringify(posts));
+    }
+
+    function render() {
+      const authNav = document.getElementById('authNav');
+      const blogSection = document.getElementById('blogSection');
+      const createPostSection = document.getElementById('createPostSection');
+
+      if (currentUser) {
+        authNav.innerHTML = `<span>Hi, ${currentUser.username}</span> <button onclick="logout()">Logout</button>`;
+        createPostSection.style.display = 'block';
+      } else {
+        authNav.innerHTML = `<button onclick="showLogin()">Login</button> <button onclick="showSignup()">Signup</button>`;
+        createPostSection.style.display = 'none';
+      }
+
+      blogSection.innerHTML = '';
+      posts.forEach((post, index) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <h2>${post.title}</h2>
+          <p>${post.content}</p>
+          <small>By ${post.author}</small><br>
+          ${currentUser && currentUser.username === post.author ? `
+            <button class='btn' onclick='deletePost(${index})'>Delete</button>
+          `:''}
+          <div>
+            <h4>Comments</h4>
+            ${post.comments.map(c => `<div class='comment'><b>${c.user}:</b> ${c.text}</div>`).join('')}
+            ${currentUser ? `
+              <form onsubmit="addComment(event, ${index})">
+                <input type='text' placeholder='Write a comment...' required>
+                <button class='btn'>Add</button>
+              </form>
+            `: '<p><i>Login to comment</i></p>'}
+          </div>
+        `;
+        blogSection.appendChild(card);
+      });
+    }
+
+    function showSignup() {
+      document.getElementById('authSection').innerHTML = `
+        <h2>Signup</h2>
+        <form onsubmit="signup(event)">
+          <input id='signupUser' placeholder='Username' required>
+          <input type='password' id='signupPass' placeholder='Password' required>
+          <button class='btn'>Signup</button>
+        </form>`;
+    }
+
+    function showLogin() {
+      document.getElementById('authSection').innerHTML = `
+        <h2>Login</h2>
+        <form onsubmit="login(event)">
+          <input id='loginUser' placeholder='Username' required>
+          <input type='password' id='loginPass' placeholder='Password' required>
+          <button class='btn'>Login</button>
+        </form>`;
+    }
+
+    function signup(e) {
+      e.preventDefault();
+      const user = document.getElementById('signupUser').value;
+      const pass = document.getElementById('signupPass').value;
+      if (users.find(u=>u.username===user)) return alert('User exists');
+      users.push({username:user, password:pass});
+      saveData();
+      alert('Signup successful! Login now.');
+      showLogin();
+    }
+
+    function login(e) {
+      e.preventDefault();
+      const user = document.getElementById('loginUser').value;
+      const pass = document.getElementById('loginPass').value;
+      const found = users.find(u=>u.username===user && u.password===pass);
+      if (!found) return alert('Invalid credentials');
+      currentUser = found;
+      saveData();
+      document.getElementById('authSection').innerHTML = '';
+      render();
+    }
+
+    function logout() { currentUser=null; saveData(); render(); }
+
+    function createPost(e) {
+      e.preventDefault();
+      const title = document.getElementById('postTitle').value;
+      const content = document.getElementById('postContent').value;
+      posts.unshift({title, content, author: currentUser.username, comments: []});
+      document.getElementById('postTitle').value = '';
+      document.getElementById('postContent').value = '';
+      saveData();
+      render();
+    }
+
+    function deletePost(index) {
+      posts.splice(index,1);
+      saveData();
+      render();
+    }
+
+    function addComment(e, index) {
+      e.preventDefault();
+      const text = e.target.querySelector('input').value;
+      posts[index].comments.push({user: currentUser.username, text});
+      saveData();
+      render();
+    }
+
+    render();
+  </script>
+</body>
+</html>
